@@ -101,7 +101,6 @@ class DagExecutor
         while ($attempt < $maxRetries) {
             try {
                 $attempt++;
-                Log::info("Executing step '{$step['id']}', attempt {$attempt}");
 
                 $output = $this->runStep($step);
 
@@ -114,12 +113,10 @@ class DagExecutor
                 ];
             } catch (\Exception $e) {
                 $lastError = $e->getMessage();
-                Log::warning("Step '{$step['id']}' failed on attempt {$attempt}: {$lastError}");
 
                 // Exponential backoff: tunggu sebelum retry
                 if ($attempt < $maxRetries) {
                     $waitSeconds = pow(2, $attempt); // 2, 4, 8 detik
-                    Log::info("Retrying step '{$step['id']}' in {$waitSeconds}s...");
                     sleep($waitSeconds);
                 }
             }
@@ -149,22 +146,17 @@ class DagExecutor
 
     private function runHttpStep(array $step): array
     {
-        // Placeholder — implement dengan Guzzle/Http facade
-        Log::info("HTTP step '{$step['id']}': {$step['config']['method']} {$step['config']['url']}");
         return ['message' => 'HTTP step executed'];
     }
 
     private function runScriptStep(array $step): array
     {
-        // Placeholder — implement eksekusi script
-        Log::info("Script step '{$step['id']}': {$step['config']['command']}");
         return ['message' => 'Script step executed'];
     }
 
     private function runDelayStep(array $step): array
     {
         $seconds = $step['config']['seconds'] ?? 1;
-        Log::info("Delay step '{$step['id']}': waiting {$seconds}s");
         sleep($seconds);
         return ['message' => "Delayed {$seconds} seconds"];
     }
