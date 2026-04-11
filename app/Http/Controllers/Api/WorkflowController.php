@@ -23,7 +23,7 @@ class WorkflowController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Workflow::where('tenant_id', auth('api')->user()->tenant_id)
-            ->with(['creator:id,name,email', 'currentVersion']);
+            ->with(['creator:id,name,email', 'versions']);
 
         // Filtering
         if ($request->has('status')) {
