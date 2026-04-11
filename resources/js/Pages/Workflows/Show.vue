@@ -230,25 +230,6 @@ function toggleRunDetail(id) {
     expandedRun.value = expandedRun.value === id ? null : id;
 }
 
-async function triggerWorkflow() {
-    triggering.value = true;
-    try {
-        const run = await store.triggerWorkflow(props.workflowId);
-        runs.value.unshift(run);
-    } catch (e) {
-        alert('Failed to trigger workflow.');
-    } finally {
-        triggering.value = false;
-    }
-}
-
-async function rollback(versionNumber) {
-    if (!confirm(`Rollback to version ${versionNumber}?`)) return;
-    await api.post(`/api/workflows/${props.workflowId}/rollback`, {
-        version_number: versionNumber,
-    });
-    await store.fetchWorkflow(props.workflowId);
-}
 
 // SSE untuk monitor run terbaru
 const activeRunId = ref(null);
@@ -283,6 +264,14 @@ async function triggerWorkflow() {
     } finally {
         triggering.value = false;
     }
+}
+
+async function rollback(versionNumber) {
+    if (!confirm(`Rollback to version ${versionNumber}?`)) return;
+    await api.post(`/api/workflows/${props.workflowId}/rollback`, {
+        version_number: versionNumber,
+    });
+    await store.fetchWorkflow(props.workflowId);
 }
 
 onMounted(async () => {
