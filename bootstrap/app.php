@@ -19,7 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         //
         $middleware->alias([
-            'role' => \App\Http\Middleware\EnsureUserRole::class,
+            'role'         => \App\Http\Middleware\EnsureUserRole::class,
+            'auth.sse'     => \App\Http\Middleware\AuthenticateSSE::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

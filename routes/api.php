@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\StreamController;
 use App\Http\Controllers\Api\WorkflowController;
 use App\Http\Controllers\Api\WorkflowRunController;
 use Illuminate\Support\Facades\Route;
@@ -45,4 +46,10 @@ Route::middleware(['auth:api,web', 'throttle:api'])->group(function () {
 
     // Dashboard
     Route::get('dashboard/health', [DashboardController::class, 'health']);
+
+    // SSE Real-time streams
+    Route::middleware('auth.sse')->group(function () {
+        Route::get('stream/runs', [StreamController::class, 'workflowRuns']);
+        Route::get('stream/runs/{runId}', [StreamController::class, 'runStatus']);
+    });
 });

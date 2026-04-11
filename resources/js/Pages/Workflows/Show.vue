@@ -160,6 +160,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { useWorkflowStore } from '@/stores/workflow';
 import api from '@/lib/axios';
+import { useSSE } from '@/composables/useSSE';
 
 const props = defineProps({
     workflowId: String,
@@ -247,6 +248,41 @@ async function rollback(versionNumber) {
         version_number: versionNumber,
     });
     await store.fetchWorkflow(props.workflowId);
+}
+
+// SSE untuk monitor run terbaru
+const activeRunId = ref(null);
+let sseDisconnect = null;
+
+async function triggerWorkflow() {
+    triggering.value = true;
+    try {
+        const run = await store.triggerWorkflow(props.workflowId);
+        runs.value.unshift(run);
+        activeRunId.value = run.id;
+
+        // Start SSE untuk monitor run ini
+        const { connect, disconnect } = useSSE(
+            `/api/stream/runs/${run.id}`,
+            (updatedRun) => {
+                const index = runs.value.findIndex(r => r.id === updatedRun.id);
+                if (index >= 0) {
+                    runs.value[index] = updatedRun;
+                }
+                // Stop SSE kalau sudah selesai
+                if (['success', 'failed', 'timeout'].includes(updatedRun.status)) {
+                    disconnect();
+                    activeRunId.value = null;
+                }
+            }
+        );
+        sseDisconnect = disconnect;
+        connect();
+    } catch (e) {
+        alert('Failed to trigger workflow.');
+    } finally {
+        triggering.value = false;
+    }
 }
 
 onMounted(async () => {

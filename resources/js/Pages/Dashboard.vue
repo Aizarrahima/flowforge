@@ -46,6 +46,7 @@ import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import api from '@/lib/axios';
+import { useSSE } from '@/composables/useSSE';
 
 const loading = ref(true);
 const recentRuns = ref([]);
@@ -88,6 +89,21 @@ function formatDate(date) {
     return new Date(date).toLocaleString();
 }
 
+const { connect, disconnect } = useSSE('/api/stream/runs', (data) => {
+    // Update recent runs secara real-time
+    if (Array.isArray(data)) {
+        data.forEach(newRun => {
+            const index = recentRuns.value.findIndex(r => r.id === newRun.id);
+            if (index >= 0) {
+                recentRuns.value[index] = newRun;
+            } else {
+                recentRuns.value.unshift(newRun);
+                recentRuns.value = recentRuns.value.slice(0, 10);
+            }
+        });
+    }
+});
+
 onMounted(async () => {
     try {
         const response = await api.get('/dashboard/health');
@@ -97,6 +113,7 @@ onMounted(async () => {
         console.error(e);
     } finally {
         loading.value = false;
+        connect(); // Start SSE
     }
 });
 </script>
