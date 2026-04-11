@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\StreamController;
@@ -52,4 +53,7 @@ Route::middleware(['auth:api,web', 'throttle:api'])->group(function () {
         Route::get('stream/runs', [StreamController::class, 'workflowRuns']);
         Route::get('stream/runs/{runId}', [StreamController::class, 'runStatus']);
     });
+
+    // AI Features
+    Route::post('ai/generate-workflow', [AiController::class, 'generateWorkflow']);
 });

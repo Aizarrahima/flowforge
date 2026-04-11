@@ -6,6 +6,9 @@
                 <p class="text-gray-500 text-sm mt-1">Define a new automated workflow</p>
             </div>
 
+            <!-- AI Generator -->
+            <AiWorkflowGenerator class="mb-6" @use-definition="applyAiDefinition" />
+
             <form @submit.prevent="submit" class="space-y-6">
                 <!-- Basic Info -->
                 <div class="bg-gray-900 border border-gray-800 rounded-xl p-6 space-y-4">
@@ -148,6 +151,7 @@ import { ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { useWorkflowStore } from '@/stores/workflow';
+import AiWorkflowGenerator from '@/Components/AiWorkflowGenerator.vue';
 
 const store = useWorkflowStore();
 const submitting = ref(false);
@@ -204,5 +208,14 @@ async function submit() {
     } finally {
         submitting.value = false;
     }
+}
+
+function applyAiDefinition(definition) {
+    form.value.steps = definition.steps.map(step => ({
+        id: step.id,
+        type: step.type,
+        depends_on_raw: step.depends_on.join(', '),
+        config: step.config,
+    }));
 }
 </script>

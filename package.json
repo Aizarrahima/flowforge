@@ -23,6 +23,7 @@
     "dependencies": {
         "@dagrejs/dagre": "^3.0.0",
         "@vueuse/core": "^14.2.1",
+        "marked": "^18.0.0",
         "pinia": "^3.0.4",
         "vue-flow-renderer": "^0.0.1"
     }
