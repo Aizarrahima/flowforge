@@ -27,17 +27,13 @@ class AiController extends Controller
 
         try {
             $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . config('services.openai.key'),
-                'Content-Type'  => 'application/json',
-            ])->timeout(30)->post('https://api.openai.com/v1/chat/completions', [
-                'model'       => 'gpt-3.5-turbo',
-                'max_tokens'  => 1024,
-                'temperature' => 0.3, // Low temperature = lebih konsisten
-                'messages'    => [
-                    [
-                        'role'    => 'system',
-                        'content' => 'You are a workflow automation expert. Always respond with valid JSON only, no explanation, no markdown.',
-                    ],
+                'x-api-key'         => config('services.anthropic.key'),
+                'anthropic-version' => '2023-06-01',
+                'content-type'      => 'application/json',
+            ])->timeout(30)->post('https://api.anthropic.com/v1/messages', [
+                'model'      => 'claude-sonnet-4-20250514',
+                'max_tokens' => 1024,
+                'messages'   => [
                     [
                         'role'    => 'user',
                         'content' => $prompt,
@@ -51,9 +47,8 @@ class AiController extends Controller
                 ], 503);
             }
 
-            $content = $response->json('choices.0.message.content');
+            $content = $response->json('content.0.text');
 
-            // Parse JSON dari response LLM
             $definition = $this->parseDefinition($content);
 
             if (!$definition) {
@@ -63,7 +58,6 @@ class AiController extends Controller
                 ], 422);
             }
 
-            // Validasi DAG yang dihasilkan AI
             $errors = $this->validator->validate($definition['steps']);
             if (!empty($errors)) {
                 return response()->json([
@@ -86,7 +80,7 @@ class AiController extends Controller
     private function buildPrompt(string $description): string
     {
         return <<<PROMPT
-Convert this workflow description into a valid JSON DAG definition.
+You are a workflow automation expert. Convert the following description into a valid workflow DAG definition.
 
 Description: "{$description}"
 
@@ -116,17 +110,14 @@ PROMPT;
 
     private function parseDefinition(string $content): ?array
     {
-        // Hapus markdown backticks kalau ada
         $content = preg_replace('/```json|```/i', '', $content);
         $content = trim($content);
 
-        // Coba parse langsung
         $decoded = json_decode($content, true);
         if ($decoded && isset($decoded['steps'])) {
             return $decoded;
         }
 
-        // Coba extract JSON dari dalam text
         preg_match('/\{[\s\S]*\}/m', $content, $matches);
         if (!empty($matches[0])) {
             $decoded = json_decode($matches[0], true);
