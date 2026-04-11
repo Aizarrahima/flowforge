@@ -19,19 +19,19 @@ class StreamController extends Controller
             ini_set('output_buffering', 'off');
             ini_set('zlib.output_compression', false);
 
-            $lastEventId = 0;
+            $lastChecked = now()->subSeconds(10); // Ambil runs dari 10 detik yang lalu
 
             while (true) {
-                // Cek apakah client masih terhubung
                 if (connection_aborted()) break;
 
-                // Ambil run terbaru sejak last event
                 $runs = WorkflowRun::where('tenant_id', $tenantId)
-                    ->where('id', '>', $lastEventId)
+                    ->where('updated_at', '>=', $lastChecked)
                     ->with('workflow:id,name')
                     ->orderBy('updated_at', 'desc')
                     ->limit(10)
                     ->get();
+
+                $lastChecked = now();
 
                 if ($runs->isNotEmpty()) {
                     $data = json_encode($runs->toArray());
