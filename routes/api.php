@@ -6,7 +6,7 @@ use App\Http\Controllers\Api\WorkflowRunController;
 use Illuminate\Support\Facades\Route;
 
 // Auth routes
-Route::prefix('auth')->group(function () {
+Route::prefix('auth')->middleware('throttle:auth')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
     Route::post('login', [AuthController::class, 'login']);
 
@@ -18,13 +18,27 @@ Route::prefix('auth')->group(function () {
 });
 
 // Protected routes
-Route::middleware('auth:api')->group(function () {
-    // Workflow CRUD + rollback
-    Route::apiResource('workflows', WorkflowController::class);
-    Route::post('workflows/{id}/rollback', [WorkflowController::class, 'rollback']);
+Route::middleware(['auth:api', 'throttle:api'])->group(function () {
 
-    // Workflow runs
-    Route::apiResource('workflows/{workflowId}/runs', WorkflowRunController::class)
-        ->only(['index', 'show']);
-    Route::post('workflows/{workflowId}/trigger', [WorkflowRunController::class, 'trigger']);
+    // Admin & Editor bisa CRUD workflow
+    Route::middleware('role:admin,editor')->group(function () {
+        Route::post('workflows', [WorkflowController::class, 'store']);
+        Route::put('workflows/{id}', [WorkflowController::class, 'update']);
+        Route::patch('workflows/{id}', [WorkflowController::class, 'update']);
+        Route::delete('workflows/{id}', [WorkflowController::class, 'destroy']);
+        Route::post('workflows/{id}/rollback', [WorkflowController::class, 'rollback']);
+    });
+
+    // Semua role bisa lihat workflow
+    Route::get('workflows', [WorkflowController::class, 'index']);
+    Route::get('workflows/{id}', [WorkflowController::class, 'show']);
+
+    // Admin & Editor bisa trigger workflow
+    Route::middleware(['role:admin,editor', 'throttle:workflow-trigger'])->group(function () {
+        Route::post('workflows/{workflowId}/trigger', [WorkflowRunController::class, 'trigger']);
+    });
+
+    // Semua role bisa lihat run history
+    Route::get('workflows/{workflowId}/runs', [WorkflowRunController::class, 'index']);
+    Route::get('workflows/{workflowId}/runs/{id}', [WorkflowRunController::class, 'show']);
 });
