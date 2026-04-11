@@ -1,27 +1,16 @@
 <?php
 
-use App\Http\Controllers\ProfileController;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
-    ]);
-});
-
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard');
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/', fn() => redirect('/login'));
 
 Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::get('/dashboard', fn() => Inertia::render('Dashboard'))->name('dashboard');
+    Route::get('/workflows', fn() => Inertia::render('Workflows/Index'))->name('workflows.index');
+    Route::get('/workflows/create', fn() => Inertia::render('Workflows/Create'))->name('workflows.create');
+    Route::get('/workflows/{id}', fn($id) => Inertia::render('Workflows/Show', ['workflowId' => $id]))->name('workflows.show');
+    Route::get('/profile', fn() => Inertia::render('Profile/Edit'))->name('profile.edit');
 });
 
-require __DIR__.'/auth.php';
+require __DIR__ . '/auth.php';

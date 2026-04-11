@@ -75,6 +75,6 @@ function isActive(path) {
 
 async function handleLogout() {
     await auth.logout();
-    router.visit('/login');
+    router.post(route('logout')); // destroys the web session, then redirects to /login
 }
 </script>

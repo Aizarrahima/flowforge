@@ -18,8 +18,8 @@ Route::prefix('auth')->middleware('throttle:auth')->group(function () {
     });
 });
 
-// Protected routes
-Route::middleware(['auth:api', 'throttle:api'])->group(function () {
+// Protected routes — accept JWT (external clients) or session (Inertia SPA)
+Route::middleware(['auth:api,web', 'throttle:api'])->group(function () {
 
     // Admin & Editor bisa CRUD workflow
     Route::middleware('role:admin,editor')->group(function () {
