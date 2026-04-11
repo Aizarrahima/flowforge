@@ -1,5 +1,5 @@
 # Stage 1: PHP Dependencies
-FROM composer:2.7 AS composer
+FROM composer:2.8 AS composer
 
 WORKDIR /app
 COPY composer.json composer.lock ./
@@ -24,7 +24,7 @@ COPY --from=composer /app/vendor ./vendor
 RUN npm run build
 
 # Stage 3: Production Image
-FROM php:8.3-fpm-alpine AS production
+FROM php:8.4-fpm-alpine AS production
 
 # Install system dependencies
 RUN apk add --no-cache \
