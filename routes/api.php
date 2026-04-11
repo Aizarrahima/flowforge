@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\WorkflowController;
 use App\Http\Controllers\Api\WorkflowRunController;
 use Illuminate\Support\Facades\Route;
@@ -41,4 +42,7 @@ Route::middleware(['auth:api', 'throttle:api'])->group(function () {
     // Semua role bisa lihat run history
     Route::get('workflows/{workflowId}/runs', [WorkflowRunController::class, 'index']);
     Route::get('workflows/{workflowId}/runs/{id}', [WorkflowRunController::class, 'show']);
+
+    // Dashboard
+    Route::get('dashboard/health', [DashboardController::class, 'health']);
 });
