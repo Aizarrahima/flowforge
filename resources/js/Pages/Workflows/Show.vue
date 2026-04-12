@@ -23,7 +23,8 @@
                 <div class="flex items-center gap-3">
                     <span class="text-xs text-gray-500">v{{ workflow.current_version }}</span>
                     <StatusBadge :status="workflow.status" />
-                    <button @click="triggerWorkflow" :disabled="triggering"
+                    <!-- Header buttons -->
+                    <button v-if="auth.isEditor" @click="triggerWorkflow" :disabled="triggering"
                         class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors">
                         {{ triggering ? 'Running...' : '▶ Run Now' }}
                     </button>
@@ -161,11 +162,13 @@ import StatusBadge from '@/Components/StatusBadge.vue';
 import { useWorkflowStore } from '@/stores/workflow';
 import api from '@/lib/axios';
 import { useSSE } from '@/composables/useSSE';
+import { useAuthStore } from '@/stores/auth';
 
 const props = defineProps({
     workflowId: String,
 });
 
+const auth = useAuthStore();
 const store = useWorkflowStore();
 const loading = ref(true);
 const triggering = ref(false);

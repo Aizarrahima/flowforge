@@ -50,19 +50,15 @@ const submit = async () => {
         <form @submit.prevent="submit">
             <div>
                 <InputLabel for="email" value="Email" />
-
                 <TextInput id="email" type="email" class="mt-1 block w-full" v-model="form.email" required autofocus
                     autocomplete="username" />
-
                 <InputError class="mt-2" :message="form.errors.email" />
             </div>
 
             <div class="mt-4">
                 <InputLabel for="password" value="Password" />
-
                 <TextInput id="password" type="password" class="mt-1 block w-full" v-model="form.password" required
                     autocomplete="current-password" />
-
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
 
@@ -82,6 +78,15 @@ const submit = async () => {
                 <PrimaryButton class="ms-4" :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
                     Log in
                 </PrimaryButton>
+            </div>
+
+            <!-- Register link -->
+            <div class="mt-4 text-center">
+                <span class="text-sm text-gray-600">Don't have an account?</span>
+                <Link :href="route('register')"
+                    class="ms-1 rounded-md text-sm text-indigo-600 underline hover:text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                    Register here
+                </Link>
             </div>
         </form>
     </GuestLayout>

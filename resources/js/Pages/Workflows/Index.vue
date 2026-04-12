@@ -6,7 +6,7 @@
                 <h2 class="text-2xl font-bold">Workflows</h2>
                 <p class="text-gray-500 text-sm mt-1">Manage and monitor your automated workflows</p>
             </div>
-            <Link href="/workflows/create"
+            <Link v-if="auth.isEditor" href="/workflows/create"
                 class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium rounded-lg transition-colors">
                 + New Workflow
             </Link>
@@ -83,17 +83,23 @@
                         <td class="px-6 py-4 text-sm text-gray-500">
                             {{ formatDate(workflow.created_at) }}
                         </td>
+                        <!-- Actions -->
                         <td class="px-6 py-4">
                             <div class="flex items-center gap-2">
-                                <button @click="trigger(workflow.id)" :disabled="triggering === workflow.id"
+                                <!-- Hanya Admin & Editor yang bisa Run -->
+                                <button v-if="auth.isEditor" @click="trigger(workflow.id)"
+                                    :disabled="triggering === workflow.id"
                                     class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs rounded-lg transition-colors">
                                     {{ triggering === workflow.id ? 'Running...' : '▶ Run' }}
                                 </button>
+
                                 <Link :href="`/workflows/${workflow.id}`"
                                     class="px-3 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded-lg transition-colors">
                                     View
                                 </Link>
-                                <button @click="remove(workflow.id)"
+
+                                <!-- Hanya Admin & Editor yang bisa Delete -->
+                                <button v-if="auth.isEditor" @click="remove(workflow.id)"
                                     class="px-3 py-1 bg-red-900/50 hover:bg-red-900 text-red-400 text-xs rounded-lg transition-colors">
                                     Delete
                                 </button>
@@ -128,7 +134,9 @@ import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import { useWorkflowStore } from '@/stores/workflow';
+import { useAuthStore } from '@/stores/auth';
 
+const auth = useAuthStore();
 const store = useWorkflowStore();
 const workflows = ref([]);
 const pagination = ref({});
@@ -138,6 +146,7 @@ const search = ref('');
 const statusFilter = ref('');
 const triggerFilter = ref('');
 const currentPage = ref(1);
+
 
 let debounceTimer = null;
 
