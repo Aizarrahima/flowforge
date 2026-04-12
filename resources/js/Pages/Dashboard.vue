@@ -41,12 +41,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import StatusBadge from '@/Components/StatusBadge.vue';
 import api from '@/lib/axios';
-import { useSSE } from '@/composables/useSSE';
 
 const loading = ref(true);
 const recentRuns = ref([]);
@@ -57,6 +56,8 @@ const healthData = ref({
     avg_duration_ms: 0,
     total_runs: 0,
 });
+
+let pollingInterval = null;
 
 const stats = computed(() => [
     {
@@ -89,31 +90,28 @@ function formatDate(date) {
     return new Date(date).toLocaleString();
 }
 
-const { connect, disconnect } = useSSE('/api/stream/runs', (data) => {
-    // Update recent runs secara real-time
-    if (Array.isArray(data)) {
-        data.forEach(newRun => {
-            const index = recentRuns.value.findIndex(r => r.id === newRun.id);
-            if (index >= 0) {
-                recentRuns.value[index] = newRun;
-            } else {
-                recentRuns.value.unshift(newRun);
-                recentRuns.value = recentRuns.value.slice(0, 10);
-            }
-        });
-    }
-});
-
-onMounted(async () => {
+async function fetchHealth() {
     try {
         const response = await api.get('/dashboard/health');
         healthData.value = response.data.health;
         recentRuns.value = response.data.recent_runs;
     } catch (e) {
         console.error(e);
+    }
+}
+
+onMounted(async () => {
+    try {
+        await fetchHealth();
     } finally {
         loading.value = false;
-        connect(); // Start SSE
     }
+
+    // Poll setiap 5 detik untuk update real-time
+    pollingInterval = setInterval(fetchHealth, 5000);
+});
+
+onUnmounted(() => {
+    clearInterval(pollingInterval);
 });
 </script>
