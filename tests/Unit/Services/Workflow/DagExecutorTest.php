@@ -30,7 +30,7 @@ class DagExecutorTest extends TestCase
     public function test_invalid_workflow_returns_failed(): void
     {
         $steps = [
-            ['id' => 'A', 'depends_on' => ['Z']], // Z tidak ada
+            ['id' => 'A', 'type' => 'delay', 'depends_on' => ['Z'], 'config' => ['seconds' => 0]],
         ];
 
         $result = $this->executor->execute($steps);
@@ -48,5 +48,35 @@ class DagExecutorTest extends TestCase
         $result = $this->executor->execute($steps, ['max_retries' => 1]);
 
         $this->assertEquals('failed', $result['status']);
+    }
+
+    public function test_condition_step_executes_on_true_branch(): void
+    {
+        $steps = [
+            [
+                'id' => 'check',
+                'type' => 'condition',
+                'depends_on' => [],
+                'config' => [
+                    'expression' => 'true',
+                    'on_true' => 'step-a',
+                    'on_false' => 'step-b',
+                ]
+            ],
+            ['id' => 'step-a', 'type' => 'delay', 'depends_on' => ['check'], 'config' => ['seconds' => 0]],
+            ['id' => 'step-b', 'type' => 'delay', 'depends_on' => ['check'], 'config' => ['seconds' => 0]],
+        ];
+
+        $result = $this->executor->execute($steps, ['max_retries' => 1]);
+
+        $this->assertEquals('success', $result['status']);
+
+        // step-a harus jalan
+        $stepAResult = collect($result['results'])->firstWhere('step_id', 'step-a');
+        $this->assertEquals('success', $stepAResult['status']);
+
+        // step-b harus di-skip
+        $stepBResult = collect($result['results'])->firstWhere('step_id', 'step-b');
+        $this->assertNull($stepBResult);
     }
 }

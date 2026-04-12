@@ -2,8 +2,6 @@
 
 namespace App\Services\Workflow;
 
-use Illuminate\Support\Facades\Log;
-
 class DagExecutor
 {
     private DagValidator $validator;
@@ -15,15 +13,12 @@ class DagExecutor
         $this->sorter = new DagSorter();
     }
 
-    /**
-     * Entry point utama untuk eksekusi workflow
-     */
     public function execute(array $steps, array $options = []): array
     {
         $maxRetries = $options['max_retries'] ?? 3;
-        $timeout = $options['timeout'] ?? 300; // detik
+        $timeout = $options['timeout'] ?? 300;
 
-        // 1. Validasi dulu
+        // 1. Validasi
         $errors = $this->validator->validate($steps);
         if (!empty($errors)) {
             return [
@@ -39,6 +34,7 @@ class DagExecutor
 
         $results = [];
         $startTime = time();
+        $skippedSteps = []; // track step yang di-skip karena kondisi
 
         // 3. Eksekusi per group
         foreach ($groups as $group) {
@@ -51,11 +47,15 @@ class DagExecutor
                 ];
             }
 
-            // Jalankan semua step dalam group ini
-            $groupResults = $this->executeGroup($group, $stepMap, $maxRetries);
+            // Filter skip steps yang di-skip
+            $groupToRun = array_filter($group, fn($stepId) => !in_array($stepId, $skippedSteps));
+
+            if (empty($groupToRun)) continue;
+
+            $groupResults = $this->executeGroup($groupToRun, $stepMap, $maxRetries, $skippedSteps);
             $results = array_merge($results, $groupResults);
 
-            // Kalau ada yang gagal, stop eksekusi
+            // Kalau ada yang gagal, stop
             foreach ($groupResults as $stepResult) {
                 if ($stepResult['status'] === 'failed') {
                     return [
@@ -74,25 +74,32 @@ class DagExecutor
         ];
     }
 
-    /**
-     * Eksekusi satu group (step-step yang bisa paralel)
-     * Di PHP sync, implement loop
-     */
-    private function executeGroup(array $group, array $stepMap, int $maxRetries): array
+    private function executeGroup(array $group, array $stepMap, int $maxRetries, array &$skippedSteps): array
     {
         $results = [];
 
         foreach ($group as $stepId) {
             $step = $stepMap[$stepId];
-            $results[] = $this->executeStep($step, $maxRetries);
+            $result = $this->executeStep($step, $maxRetries);
+            $results[] = $result;
+
+            // conditional step dan sukses, tentukan step mana yang di-skip
+            if ($step['type'] === 'condition' && $result['status'] === 'success') {
+                $conditionResult = $result['output']['result'] ?? false;
+
+                if ($conditionResult) {
+                    // on_true jalan, on_false di-skip
+                    $skippedSteps[] = $step['config']['on_false'];
+                } else {
+                    // on_false jalan, on_true di-skip
+                    $skippedSteps[] = $step['config']['on_true'];
+                }
+            }
         }
 
         return $results;
     }
 
-    /**
-     * Eksekusi satu step dengan retry logic
-     */
     private function executeStep(array $step, int $maxRetries): array
     {
         $attempt = 0;
@@ -101,57 +108,53 @@ class DagExecutor
         while ($attempt < $maxRetries) {
             try {
                 $attempt++;
-
                 $output = $this->runStep($step);
 
                 return [
-                    'step_id' => $step['id'],
-                    'status' => 'success',
+                    'step_id'  => $step['id'],
+                    'status'   => 'success',
                     'attempts' => $attempt,
-                    'output' => $output,
-                    'error' => null,
+                    'output'   => $output,
+                    'error'    => null,
                 ];
             } catch (\Exception $e) {
                 $lastError = $e->getMessage();
 
-                // Exponential backoff: tunggu sebelum retry
                 if ($attempt < $maxRetries) {
-                    $waitSeconds = pow(2, $attempt); // 2, 4, 8 detik
+                    $waitSeconds = pow(2, $attempt);
                     sleep($waitSeconds);
                 }
             }
         }
 
         return [
-            'step_id' => $step['id'],
-            'status' => 'failed',
+            'step_id'  => $step['id'],
+            'status'   => 'failed',
             'attempts' => $attempt,
-            'output' => null,
-            'error' => $lastError,
+            'output'   => null,
+            'error'    => $lastError,
         ];
     }
 
-    /**
-     * Jalankan step berdasarkan tipenya
-     */
     private function runStep(array $step): mixed
     {
-        return match($step['type']) {
-            'http'   => $this->runHttpStep($step),
-            'script' => $this->runScriptStep($step),
-            'delay'  => $this->runDelayStep($step),
-            default  => throw new \Exception("Unknown step type: {$step['type']}"),
+        return match ($step['type']) {
+            'http'      => $this->runHttpStep($step),
+            'script'    => $this->runScriptStep($step),
+            'delay'     => $this->runDelayStep($step),
+            'condition' => $this->runConditionStep($step),
+            default     => throw new \Exception("Unknown step type: {$step['type']}"),
         };
     }
 
     private function runHttpStep(array $step): array
     {
-        return ['message' => 'HTTP step executed'];
+        return ['message' => "HTTP step executed: {$step['config']['method']} {$step['config']['url']}"];
     }
 
     private function runScriptStep(array $step): array
     {
-        return ['message' => 'Script step executed'];
+        return ['message' => "Script step executed: {$step['config']['command']}"];
     }
 
     private function runDelayStep(array $step): array
@@ -159,5 +162,67 @@ class DagExecutor
         $seconds = $step['config']['seconds'] ?? 1;
         sleep($seconds);
         return ['message' => "Delayed {$seconds} seconds"];
+    }
+
+    private function runConditionStep(array $step): array
+    {
+        $expression = $step['config']['expression'] ?? 'false';
+
+        // Evaluasi expression
+        $result = $this->evaluateExpression($expression);
+
+        return [
+            'message'    => "Condition evaluated: {$expression}",
+            'result'     => $result,
+            'branch'     => $result ? $step['config']['on_true'] : $step['config']['on_false'],
+        ];
+    }
+
+    private function evaluateExpression(string $expression): bool
+    {
+        // Whitelist operator yang dibolehkan
+        $allowed = [
+            'true',
+            'false',
+            '==',
+            '!=',
+            '>',
+            '<',
+            '>=',
+            '<=',
+            '&&',
+            '||',
+            '!',
+            'and',
+            'or',
+            'not',
+        ];
+
+        // Simple evaluator — support expression dasar
+        $expression = strtolower(trim($expression));
+
+        // Direct boolean
+        if ($expression === 'true') return true;
+        if ($expression === 'false') return false;
+
+        // Simple comparisons: "value operator value"
+        if (preg_match('/^(\w+)\s*(==|!=|>|<|>=|<=)\s*(\w+)$/', $expression, $matches)) {
+            $left = $matches[1];
+            $op = $matches[2];
+            $right = $matches[3];
+
+            return match ($op) {
+                '=='  => $left == $right,
+                '!='  => $left != $right,
+                '>'   => $left > $right,
+                '<'   => $left < $right,
+                '>='  => $left >= $right,
+                '<='  => $left <= $right,
+                default => false,
+            };
+        }
+
+        // Default false kalau expression tidak dikenali
+        return false;
     }
 }

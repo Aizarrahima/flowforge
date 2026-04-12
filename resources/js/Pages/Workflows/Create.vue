@@ -78,6 +78,7 @@
                                     <option value="http">HTTP Request</option>
                                     <option value="script">Script</option>
                                     <option value="delay">Delay</option>
+                                    <option value="condition">Condition</option>
                                 </select>
                             </div>
                         </div>
@@ -117,6 +118,27 @@
                             <label class="block text-xs text-gray-500 mb-1">Delay (seconds)</label>
                             <input v-model.number="step.config.seconds" type="number" min="0" placeholder="5"
                                 class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+                        </div>
+
+                        <div v-if="step.type === 'condition'" class="space-y-2">
+                            <div>
+                                <label class="block text-xs text-gray-500 mb-1">Expression</label>
+                                <input v-model="step.config.expression" type="text"
+                                    placeholder="e.g. true, false, value == expected"
+                                    class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">On True (step ID)</label>
+                                    <input v-model="step.config.on_true" type="text" placeholder="step-id-if-true"
+                                        class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-gray-500 mb-1">On False (step ID)</label>
+                                    <input v-model="step.config.on_false" type="text" placeholder="step-id-if-false"
+                                        class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500" />
+                                </div>
+                            </div>
                         </div>
                     </div>
 

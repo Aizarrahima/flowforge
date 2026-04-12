@@ -4,10 +4,8 @@ namespace App\Services\Workflow;
 
 class DagValidator
 {
-    /**
-     * Validate the DAG structure.
-     * Returns array of error messages, empty if valid.
-     */
+    private array $validTypes = ['http', 'script', 'delay', 'condition'];
+
     public function validate(array $steps): array
     {
         $errors = [];
@@ -16,6 +14,13 @@ class DagValidator
         // Cek duplikat ID
         if (count($ids) !== count(array_unique($ids))) {
             $errors[] = 'Duplicate step IDs found.';
+        }
+
+        // Cek step type valid
+        foreach ($steps as $step) {
+            if (!in_array($step['type'] ?? '', $this->validTypes)) {
+                $errors[] = "Step '{$step['id']}' has invalid type '{$step['type']}'. Valid types: " . implode(', ', $this->validTypes);
+            }
         }
 
         // Cek dependency valid
@@ -27,9 +32,39 @@ class DagValidator
             }
         }
 
-        // Cek circular dependency (cycle detection)
+        // Validasi khusus conditional step
+        foreach ($steps as $step) {
+            if (($step['type'] ?? '') === 'condition') {
+                $errors = array_merge($errors, $this->validateConditionStep($step, $ids));
+            }
+        }
+
+        // Cek circular dependency
         if (empty($errors) && $this->hasCycle($steps)) {
             $errors[] = 'Circular dependency detected in workflow.';
+        }
+
+        return $errors;
+    }
+
+    private function validateConditionStep(array $step, array $allIds): array
+    {
+        $errors = [];
+
+        if (empty($step['config']['expression'])) {
+            $errors[] = "Condition step '{$step['id']}' must have a 'expression' in config.";
+        }
+
+        if (empty($step['config']['on_true'])) {
+            $errors[] = "Condition step '{$step['id']}' must have 'on_true' in config.";
+        } elseif (!in_array($step['config']['on_true'], $allIds)) {
+            $errors[] = "Condition step '{$step['id']}' on_true references unknown step '{$step['config']['on_true']}'.";
+        }
+
+        if (empty($step['config']['on_false'])) {
+            $errors[] = "Condition step '{$step['id']}' must have 'on_false' in config.";
+        } elseif (!in_array($step['config']['on_false'], $allIds)) {
+            $errors[] = "Condition step '{$step['id']}' on_false references unknown step '{$step['config']['on_false']}'.";
         }
 
         return $errors;
