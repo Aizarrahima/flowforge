@@ -176,9 +176,10 @@ const workflow = computed(() => store.currentWorkflow);
 
 const currentDefinition = computed(() => {
     if (!workflow.value) return null;
-    return workflow.value.versions?.find(
-        v => v.version_number === workflow.value.current_version
+    const version = workflow.value.versions?.find(
+        v => parseInt(v.version_number) === parseInt(workflow.value.current_version)
     );
+    return version?.definition || null;
 });
 
 const parallelGroups = computed(() => {

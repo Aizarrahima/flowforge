@@ -26,15 +26,15 @@ class WorkflowController extends Controller
             ->with(['creator:id,name,email', 'versions']);
 
         // Filtering
-        if ($request->has('status')) {
+        if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
 
-        if ($request->has('trigger_type')) {
+        if ($request->filled('trigger_type')) {
             $query->where('trigger_type', $request->trigger_type);
         }
 
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $query->where('name', 'ilike', '%' . $request->search . '%');
         }
 
