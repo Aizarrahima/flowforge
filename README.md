@@ -19,7 +19,7 @@ A real-time multi-tenant workflow orchestration engine. Define, execute, monitor
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/flowforge.git
+git clone https://github.com/Aizarrahima/flowforge.git
 cd flowforge
 
 # Install dependencies
@@ -163,6 +163,16 @@ Visit `http://localhost:8080`
       "config": {
         "seconds": 5
       }
+    },
+    {
+      "id": "check-result",
+      "type": "condition",
+      "depends_on": ["send-email"],
+      "config": {
+        "expression": "true",
+        "on_true": "notify-success",
+        "on_false": "notify-failure"
+      }
     }
   ]
 }
@@ -174,6 +184,7 @@ Visit `http://localhost:8080`
 | `http` | `method`, `url` | HTTP request to external service |
 | `script` | `command` | Execute a shell command |
 | `delay` | `seconds` | Wait before next step |
+| `condition` | `expression`, `on_true`, `on_false` | Conditional branch based on expression |
 
 ---
 
@@ -183,7 +194,7 @@ The core of FlowForge is the DAG (Directed Acyclic Graph) execution engine.
 
 ### How it works
 
-1. **Validate** — `DagValidator` checks for duplicate IDs, unknown dependencies, and circular dependencies using DFS
+1. **Validate** — `DagValidator` checks for duplicate IDs, unknown dependencies, circular dependencies using DFS, and validates conditional step config
 2. **Sort** — `DagSorter` uses Kahn's Algorithm to determine execution order and group parallel steps
 3. **Execute** — `DagExecutor` runs each group, parallelizing where possible, with exponential backoff retry
 
@@ -195,6 +206,22 @@ A → B → D           Group 1: [A]            1. Run A
 A → C → D           Group 2: [B, C]         2. Run B & C simultaneously
                     Group 3: [D]            3. Run D after both finish
 ```
+
+### Conditional Branch Example
+
+```
+[check-payment] (condition: expression = "true")
+       │
+  ┌────┴────┐
+  │         │
+on_true  on_false
+  │         │
+[success] [failed]  ← only one branch executes, the other is skipped
+```
+
+Supported expressions:
+- Direct boolean: `true`, `false`
+- Comparisons: `value == expected`, `value != expected`, `value > expected`, etc.
 
 ### Retry Logic
 - Configurable max retries (default: 3)
@@ -211,6 +238,17 @@ A → C → D           Group 2: [B, C]         2. Run B & C simultaneously
 - **Rate limiting** — 60 req/min (API), 10 req/min (triggers), 5 req/min (auth)
 - **Input validation** — all inputs validated and sanitized
 - **Soft deletes** — workflows are soft-deleted, not permanently removed
+
+### Role Permissions
+
+| Feature | Admin | Editor | Viewer |
+|---------|-------|--------|--------|
+| View workflows | ✅ | ✅ | ✅ |
+| Create workflow | ✅ | ✅ | ❌ |
+| Edit workflow | ✅ | ✅ | ❌ |
+| Delete workflow | ✅ | ✅ | ❌ |
+| Trigger workflow | ✅ | ✅ | ❌ |
+| View run history | ✅ | ✅ | ✅ |
 
 ---
 
@@ -375,36 +413,36 @@ Semua query di-scope per `tenant_id` (multi-tenant isolation) dan sering diurutk
 - Problem: Long workflows block the HTTP request
 - Fix: Move execution to Laravel Queue Jobs for true async parallel execution
 
-**2. SSE over WebSocket**
-- Current: SSE for real-time updates
-- Why: Simpler, no extra packages, sufficient for one-way updates
-- Problem: SSE polling every 3s creates unnecessary DB queries
+**2. SSE Polling over True Push**
+- Current: SSE polls database every 3 seconds
+- Why: Simpler than WebSocket, no extra packages needed
+- Problem: Unnecessary DB queries when nothing changes
 - Fix: Use Laravel Reverb (WebSocket) + database events for true push
 
-**3. In-process DAG Execution**
-- Current: DAG runs inside the API process
-- Why: No queue worker needed for MVP
-- Problem: API server bears execution load
-- Fix: Dedicated worker process with Laravel Horizon
+**3. Simple Expression Evaluator for Conditions**
+- Current: Condition step supports basic boolean and comparison expressions only
+- Why: Security — avoid arbitrary code execution via `eval()`
+- Problem: Cannot handle complex expressions or reference previous step outputs
+- Fix: Implement a proper sandboxed expression engine (e.g. Symfony ExpressionLanguage)
 
-**4. JWT + Session Auth**
-- Current: Dual auth (session for web, JWT for API)
-- Why: Laravel Breeze uses session, API needs JWT
-- Problem: Two auth systems to maintain
-- Fix: Use Sanctum SPA tokens for unified auth
+**4. JWT + Session Dual Auth**
+- Current: Session auth for web (Breeze), JWT for API
+- Why: Laravel Breeze uses session by default
+- Problem: Two auth systems to maintain, token stored in localStorage
+- Fix: Use Laravel Sanctum SPA tokens for unified auth
+
+**5. No User Invitation System**
+- Current: Each registration creates a new tenant, no way to invite users to existing tenant
+- Why: Out of scope for MVP timeframe
+- Fix: Implement invite-by-email flow with role selection
 
 ### What I Would Improve With More Time
 
-1. **True parallel execution** using Laravel Jobs + Redis Queue
-2. **WebSocket** with Laravel Reverb for true real-time (no polling)
-3. **Conditional branching** — if/else steps in DAG
-4. **Webhook triggers** — verify signatures, queue incoming webhooks
-5. **Cron scheduler** — Laravel scheduler integration for scheduled workflows
-6. **Step output piping** — pass output of one step as input to next
-7. **Audit logs** — track all user actions
-8. **Team management** — invite users to tenant, manage roles
-9. **Workflow templates** — pre-built workflow templates
-10. **Metrics & alerting** — Prometheus metrics, Slack/email alerts on failure
+1. **True async parallel execution** — move DAG execution to Laravel Jobs + Redis Queue so long-running workflows don't block the HTTP request
+2. **WebSocket real-time** — replace SSE polling with Laravel Reverb for true push-based updates without unnecessary DB queries
+3. **Step output piping** — allow steps to pass their output as input to the next step, enabling dynamic data flow between steps
+4. **Team management UI** — invite users to a tenant via email with role selection, instead of manual database updates
+5. **Webhook triggers** — implement webhook-triggered workflows with HMAC signature verification for security
 
 ---
 
@@ -422,9 +460,9 @@ php artisan test --coverage
 ```
 
 ### Test Coverage
-- Unit tests: DAG Validator, Sorter, Executor
-- Integration tests: Auth API, Workflow CRUD API
-- E2E test: Full workflow run
+- Unit tests: DAG Validator, Sorter, Executor (including conditional branch)
+- Integration tests: Auth API, Workflow CRUD API, RBAC enforcement
+- E2E test: Full workflow run end-to-end
 
 ---
 
