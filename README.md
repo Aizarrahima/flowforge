@@ -9,7 +9,7 @@ A real-time multi-tenant workflow orchestration engine. Define, execute, monitor
 ## 🚀 Quick Start
 
 ### Prerequisites
-- PHP 8.3+
+- PHP 8.4+
 - Composer
 - Node.js 20+
 - PostgreSQL 16+
@@ -72,7 +72,7 @@ Visit `http://localhost:8080`
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│                    FlowForge                         │
+│                    FlowForge                        │
 ├─────────────────┬───────────────────────────────────┤
 │   Frontend      │   Backend                         │
 │   Vue 3         │   Laravel 11                      │
@@ -84,9 +84,9 @@ Visit `http://localhost:8080`
 │                 │   ├── SSE Real-time Stream        │
 │                 │   └── AI Workflow Generator       │
 ├─────────────────┴───────────────────────────────────┤
-│                  PostgreSQL                          │
+│                  PostgreSQL                         │
 │   tenants → users → workflows → versions            │
-│                              → runs → logs          │
+│                               → runs → logs         │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -300,6 +300,71 @@ workflow_logs
 
 ---
 
+## 🔍 Query Optimization
+
+### EXPLAIN Plan Analysis
+
+The following query fetches all workflows for a tenant with their run counts:
+
+```sql
+EXPLAIN ANALYZE
+SELECT w.*, COUNT(wr.id) as run_count
+FROM workflows w
+LEFT JOIN workflow_runs wr ON wr.workflow_id = w.id
+WHERE w.tenant_id = '...'
+AND w.deleted_at IS NULL
+GROUP BY w.id
+ORDER BY w.created_at DESC;
+```
+
+### Result
+
+```
+Sort (cost=16.37..16.37 rows=1 width=2696) (actual time=0.152..0.153 rows=1 loops=1)
+  Sort Key: w.created_at DESC
+  Sort Method: quicksort Memory: 25kB
+  -> GroupAggregate (cost=16.33..16.36 rows=1 width=2696) (actual time=0.123..0.124 rows=1 loops=1)
+        Group Key: w.id
+        -> Sort (cost=16.33..16.34 rows=2 width=2704) (actual time=0.106..0.107 rows=1 loops=1)
+              Sort Key: w.id
+              Sort Method: quicksort Memory: 25kB
+              -> Nested Loop Left Join (cost=0.28..16.32 rows=2 width=2704) (actual time=0.072..0.074 rows=1 loops=1)
+                    -> Index Scan using workflows_tenant_id_created_at_index on workflows w
+                          Index Cond: (tenant_id = '...'::uuid)
+                          Filter: (deleted_at IS NULL)
+                    -> Index Scan using workflow_runs_workflow_id_created_at_index on workflow_runs wr
+                          Index Cond: (workflow_id = w.id)
+Planning Time: 2.518 ms
+Execution Time: 0.262 ms
+```
+
+### Analysis
+
+**What's working well:**
+- PostgreSQL menggunakan **Index Scan** pada `workflows_tenant_id_created_at_index` — tidak ada full table scan
+- Join ke `workflow_runs` juga menggunakan **Index Scan** via `workflow_runs_workflow_id_created_at_index`
+- Total execution time hanya **0.262ms** — sangat cepat
+- **Nested Loop Left Join** efisien karena dataset di-scope per tenant
+
+**Indexes yang digunakan:**
+
+```sql
+-- workflows table
+$table->index(['tenant_id', 'created_at']); -- filter + sort
+$table->index(['tenant_id', 'status']);      -- filter by status
+
+-- workflow_runs table
+$table->index(['workflow_id', 'created_at']); -- join ke workflows
+$table->index(['tenant_id', 'created_at']);   -- health panel query
+$table->index(['tenant_id', 'status']);       -- filter by status
+```
+
+**Kenapa composite index `(tenant_id, created_at)`?**
+
+Semua query di-scope per `tenant_id` (multi-tenant isolation) dan sering diurutkan by `created_at DESC`. Composite index memungkinkan PostgreSQL menggunakan satu index untuk filter DAN sort sekaligus — menghindari extra sort step yang mahal.
+
+---
+
 ## ⚖️ Trade-offs & What I Would Improve
 
 ### Trade-offs Made
@@ -367,7 +432,7 @@ php artisan test --coverage
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Laravel 11, PHP 8.3 |
+| Backend | Laravel 11, PHP 8.4 |
 | Frontend | Vue 3, Inertia.js, Tailwind CSS |
 | Database | PostgreSQL 16 |
 | Auth | JWT (tymon/jwt-auth) |
