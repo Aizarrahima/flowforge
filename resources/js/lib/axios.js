@@ -17,21 +17,19 @@ api.interceptors.request.use((config) => {
     return config;
 });
 
-// Auto handle 401 (token expired)
-// Guard flag prevents an infinite redirect loop: session-auth redirects user back
-// to /dashboard, which would trigger another 401 → /login → /dashboard cycle.
-let isRedirectingToLogin = false;
-
 api.interceptors.response.use(
     (response) => response,
     (error) => {
         if (error.response?.status === 401 && !isRedirectingToLogin) {
-            isRedirectingToLogin = true;
-            localStorage.removeItem('token');
-            window.location.href = '/login';
+            // Cek apakah sudah di halaman login
+            if (!window.location.pathname.includes('/login')) {
+                isRedirectingToLogin = true;
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = '/login';
+            }
         }
         return Promise.reject(error);
     }
 );
-
 export default api;
