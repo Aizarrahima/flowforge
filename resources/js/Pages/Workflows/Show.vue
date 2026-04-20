@@ -23,7 +23,13 @@
                 <div class="flex items-center gap-3">
                     <span class="text-xs text-gray-500">v{{ workflow.current_version }}</span>
                     <StatusBadge :status="workflow.status" />
-                    <!-- Header buttons -->
+
+                    <!-- Edit button — hanya Admin & Editor -->
+                    <Link v-if="auth.isEditor" :href="`/workflows/${props.workflowId}/edit`"
+                        class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium rounded-lg transition-colors">
+                        ✏️ Edit
+                    </Link>
+
                     <button v-if="auth.isEditor" @click="triggerWorkflow" :disabled="triggering"
                         class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors">
                         {{ triggering ? 'Running...' : '▶ Run Now' }}
@@ -272,7 +278,7 @@ async function triggerWorkflow() {
 
 async function rollback(versionNumber) {
     if (!confirm(`Rollback to version ${versionNumber}?`)) return;
-    await api.post(`/api/workflows/${props.workflowId}/rollback`, {
+    await api.post(`/workflows/${props.workflowId}/rollback`, {
         version_number: versionNumber,
     });
     await store.fetchWorkflow(props.workflowId);
